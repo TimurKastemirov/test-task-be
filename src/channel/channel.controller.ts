@@ -1,15 +1,19 @@
 import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
 import { ChannelService } from './channel.service.js';
 import { CurrentUserId } from '../current-user/current-user-id.decorator.js';
-import { ChannelDto, MessageDto } from '../dtos/index.js';
+import type {
+  ChannelDto,
+  ChannelWithMetaDto,
+  MessageDto,
+} from '../dtos/index.js';
 
 @Controller('channels')
 export class ChannelController {
   constructor(private readonly channelService: ChannelService) {}
 
   @Get('')
-  getList(): Promise<ChannelDto[]> {
-    return this.channelService.getList();
+  getList(@CurrentUserId() userId: number): Promise<ChannelWithMetaDto[]> {
+    return this.channelService.getList(userId);
   }
 
   @Get(':id')
