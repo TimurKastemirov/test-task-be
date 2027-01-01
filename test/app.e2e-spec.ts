@@ -29,6 +29,26 @@ describe('AppController (e2e)', () => {
     return request(app.getHttpServer()).get('/').expect(404);
   });
 
+  it('/api/channels/:id/messages requires the X-User-Id header', () => {
+    return request(app.getHttpServer())
+      .get('/api/channels/1/messages')
+      .expect(400);
+  });
+
+  it('/api/channels/:id/messages rejects an invalid X-User-Id', () => {
+    return request(app.getHttpServer())
+      .get('/api/channels/1/messages')
+      .set('X-User-Id', 'abc')
+      .expect(400);
+  });
+
+  it('/api/channels/:id/messages accepts a valid X-User-Id', () => {
+    return request(app.getHttpServer())
+      .get('/api/channels/1/messages')
+      .set('X-User-Id', '1')
+      .expect(200);
+  });
+
   afterEach(async () => {
     await app.close();
   });
