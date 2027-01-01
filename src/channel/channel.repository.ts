@@ -1,19 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
-import type { MessageType } from '../dtos/index.js';
-
-/** Row of the channel list query; latest_* columns are null when there is no active message. */
-export interface ChannelListRow {
-  id: number;
-  name: string;
-  latest_id: number | null;
-  latest_type: MessageType | null;
-  latest_content: string | null;
-  latest_created_at: Date | null;
-  latest_expires_at: Date | null;
-  latest_read_at: Date | null;
-  unread_count: number;
-}
+import type { ChannelListRow, ChannelRow, MessageRow } from '../rows/index.js';
 
 /**
  * All channels with, for the given user:
@@ -62,12 +49,55 @@ const CHANNEL_LIST_SQL = `
   ORDER BY c.id
 `;
 
+const CHANNEL_BY_ID_SQL = `
+  SELECT id, name
+  FROM channels
+  WHERE id = $1
+`;
+
+/**
+ * Active messages of one channel, oldest first, with the given user's read time.
+ * Uses messages_channel_created_idx (db/indexes.sql), scanned in reverse for ASC order.
+ */
+const ACTIVE_MESSAGES_SQL = `
+  SELECT
+    m.id,
+    m.channel_id,
+    m.type,
+    m.content,
+    m.created_at,
+    m.expires_at,
+    r.read_at
+  FROM messages m
+  LEFT JOIN message_reads r
+    ON r.message_id = m.id AND r.user_id = $2
+  WHERE m.channel_id = $1
+    AND m.expires_at > now()
+  ORDER BY m.created_at, m.id
+`;
+
 @Injectable()
 export class ChannelRepository {
   constructor(private readonly db: DatabaseService) {}
 
   async findAllForUser(userId: number): Promise<ChannelListRow[]> {
     const { rows } = await this.db.query<ChannelListRow>(CHANNEL_LIST_SQL, [
+      userId,
+    ]);
+    return rows;
+  }
+
+  async findById(id: number): Promise<ChannelRow | null> {
+    const { rows } = await this.db.query<ChannelRow>(CHANNEL_BY_ID_SQL, [id]);
+    return rows[0] ?? null;
+  }
+
+  async findActiveMessages(
+    channelId: number,
+    userId: number,
+  ): Promise<MessageRow[]> {
+    const { rows } = await this.db.query<MessageRow>(ACTIVE_MESSAGES_SQL, [
+      channelId,
       userId,
     ]);
     return rows;
